@@ -1,24 +1,80 @@
 # Decision Mirror
 
-Think Deeper. Decide Better.
+**Think Deeper. Decide Better.**  
+AI-Powered Decision Thinking Partner（HAII 人機協作決策網頁應用）
 
-## 本地執行
+🌐 **線上使用：** https://kubouo.github.io/Dicision_Mirror/
 
+---
+
+## 一、快速開始（給一般使用者／受試者）
+
+無需安裝任何程式，打開線上網址即可使用：
+
+### 1. 免金鑰直接體驗（預設：Demo 模式）
+1. 進入首頁，確認右上角按鈕顯示 **「Demo 模式」**（預設值）。
+2. 選擇本次要使用的模式：
+   - **Decision Mirror 引導模式**：完整體驗六階段引導提問、右側共構工作板、MCDA 矩陣圖表與 9 區塊決策報告。
+   - **一般 AI 對照模式**：單欄標準聊天機器人模式，AI 會直接給出分析與建議（供 HAII 實驗對照用）。
+3. 在輸入框描述面臨的抉擇，或點選下方四張情境範例卡片（職涯選擇、學業規劃、生活選擇、人際關係）。
+4. 點擊 **「開始思考」** 進入對話工作區。
+
+### 2. 連接真實 AI 模型（Google Gemini / OpenAI 相容）
+1. 點擊右上角 **「Demo 模式」**（或齒輪圖示）開啟 **API 連線設定**。
+2. 切換分頁為 **Google Gemini** 或 **OpenAI 相容**：
+   - **Google Gemini**：填入自己的 Gemini API Key（模型預設 `gemini-2.5-flash`）。
+   - **OpenAI 相容**：填入 API Key、Base URL（預設 `https://api.openai.com/v1`，支援 OpenAI、OpenRouter 或有開啟 CORS 的本機 Ollama）與 Model（預設 `gpt-4o-mini`）。
+3. 點擊 **「儲存」**。API Key 僅保存於使用者自己瀏覽器的 `localStorage`，不會上傳或寫入程式碼。
+
+---
+
+## 二、Decision Mirror 引導模式操作指南
+
+畫面分為**左側對話區**與**右側共構面板**（窄螢幕可透過上方「決策對話／共構面板」切換）：
+
+### 1. 頂部六階段進度條
+- 依序為：`1. 釐清問題` → `2. 探索自我` → `3. 發掘盲點` → `4. 全局分析` → `5. 理性比較` → `6. 決策反思`。
+- AI 判斷資訊充足時會在對話中提示 **「進入下一階段」**；使用者亦可隨時點擊頂部進度條自由跳轉。
+
+### 2. 左側對話區與控制按鈕
+- 每則 AI 提問上方皆標示目前的**階段標籤**、**AI 角色**（`Explorer` / `Challenger` / `Devil's Advocate` / `Strategist` / `Synthesizer`）與**思考框架**，下方並附有**「提問目的」**說明。
+- 輸入框上方提供四個控制鈕：
+  - **跳過問題**：跳過當前問題，請 AI 改從其他角度切入。
+  - **為什麼這樣問**：要求 AI 說明提出上個問題的原因。
+  - **反方觀點**：要求 AI 切換為 `Devil's Advocate` 提出反面質疑與盲點。
+  - **階段摘要**：整理目前階段重點供核對。
+- 隨時可點擊右上角 **「產出報告」** 提前結束對話並產生決策報告。
+
+### 3. 右側共構面板（即時同步，可手動編輯）
+- **Overview 分頁**：編輯與確認「問題定義」、檢視／補充「Minerva 問題拆解（現況／目標／障礙／不可妥協限制）」、管理「個人價值觀與底線」與「比較方案」，並依 `事實`／`假設`／`推論`／`未知` 篩選或修正認知標籤。
+- **Analysis / MCDA 分頁**：檢視各方案優缺點、短長期影響與可逆性；透過滑桿調整 MCDA 準則權重（支援一鍵「校正為 100%」）、修改 `1–5` 分評分，並於下方即時查看 **總分圖／雷達圖** 與排名變化。
+
+### 4. 決策報告與歷史紀錄
+- 在報告頁閱讀 **9 大區塊決策報告**，於第 9 區 **「User's Final Decision」** 記錄最終選擇或點選 **「暫不決定」**，並可一鍵 **「複製 Markdown」**。
+- 首頁右上角 **「歷史紀錄」** 會列出保存在瀏覽器本地的所有「引導模式」與「一般 AI 對照」紀錄，可隨時繼續對話或檢視報告。
+
+---
+
+## 三、一般 AI 對照模式操作指南
+
+1. 首頁切換至 **「一般 AI 對照模式」** 並輸入決策問題。
+2. 在單欄聊天室中與 AI 多輪討論，AI 會直接給出分析與建議。
+3. 結束後可點擊右上角 **「標記最終決定」**，保存最終選擇或「暫不決定」至歷史紀錄。
+
+---
+
+## 四、本地開發與自動部署
+
+### 本地執行
 ```bash
 npm install
 npm run dev
 ```
 
-## GitHub Pages 自動部署
+### 建置檢查
+```bash
+npm run build
+```
 
-本專案已內建 `.github/workflows/deploy.yml` 與相對路徑設定（`vite.config.ts` 中 `base: './'`）。
-
-1. 將專案推送至 GitHub Repository（`main` 或 `master` 分支）。
-2. 前往 GitHub Repository 的 **Settings → Pages**。
-3. 將 **Build and deployment → Source** 改為 **GitHub Actions**。
-4. 之後每次 push，GitHub Actions 會自動建置並發布至 GitHub Pages 網址。
-
-## API 使用說明
-
-- 預設為免金鑰 **Demo 預覽模式**，可體驗完整六階段流程、共構面板、MCDA 比較與一般 AI 對照模式。
-- 如需連接真實 LLM，請在網頁右上角「API 設定」選擇 **Google Gemini** 或 **OpenAI 相容**，並輸入自己的 API Key（僅保存於使用者瀏覽器本地 `localStorage`）。
+### GitHub Pages 自動部署
+本專案已設定 [deploy.yml](.github/workflows/deploy.yml) 與相對路徑設定（[vite.config.ts](vite.config.ts) 中 `base: './'`）。推送至 `main` 或 `master` 分支後，GitHub Actions 會自動建置並更新公開網頁。
