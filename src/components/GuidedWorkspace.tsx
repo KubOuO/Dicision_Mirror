@@ -42,6 +42,9 @@ export function GuidedWorkspace({
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<{ text: string; action: UserControlAction } | null>(
+    null
+  );
   const [rightTab, setRightTab] = useState<'overview' | 'analysis'>('overview');
   const [mobilePane, setMobilePane] = useState<'chat' | 'panel'>('chat');
 
@@ -69,6 +72,7 @@ export function GuidedWorkspace({
   ) => {
     setIsLoading(true);
     setError(null);
+    setLastAction({ text: userText, action });
     try {
       const res = await runGuidedTurn(latestSession, apiSettings, userText, action);
       onUpdateSession((prev) => {
@@ -376,8 +380,18 @@ export function GuidedWorkspace({
             )}
 
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-                {error}
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+                <span>{error}</span>
+                {lastAction && (
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => void executeTurn(session, lastAction.text, lastAction.action)}
+                    className="shrink-0 rounded-md bg-white px-2.5 py-1 font-medium text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100"
+                  >
+                    重試
+                  </button>
+                )}
               </div>
             )}
 

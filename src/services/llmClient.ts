@@ -33,16 +33,35 @@ function extractJsonObject<T>(raw: string): T {
   return JSON.parse(jsonText) as T;
 }
 
+function wrapNetworkError(err: unknown, endpointLabel: string, isOpenAiOfficial: boolean): Error {
+  if (err instanceof TypeError || (err instanceof Error && /failed to fetch/i.test(err.message))) {
+    if (isOpenAiOfficial) {
+      return new Error(
+        '瀏覽器無法直接連線至官方 OpenAI（api.openai.com 不開放純前端網頁 CORS 跨域請求）。建議改用 Google Gemini、OpenRouter 或 Groq，或切換回 Demo 預覽。'
+      );
+    }
+    return new Error(
+      `無法連線至 ${endpointLabel}（可能是網路異常、Base URL 錯誤，或該伺服器未開放瀏覽器 CORS）。`
+    );
+  }
+  return err instanceof Error ? err : new Error('呼叫 AI 時發生未知錯誤');
+}
+
 async function callGemini(
   settings: ApiSettings,
   systemPrompt: string,
   messages: { role: 'user' | 'assistant'; content: string }[],
   expectJson: boolean
 ): Promise<string> {
+  const apiKey = settings.apiKey.trim();
+  if (/^(sk-|gsk_)/i.test(apiKey)) {
+    throw new Error('偵測到 sk- / gsk_ 格式金鑰，這不是 Google Gemini API Key（應為 AIza 開頭）。請改用「OpenAI 相容」分頁或填入 Gemini 金鑰。');
+  }
+
   const model = settings.model.trim() || 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(settings.apiKey.trim())}`;
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const contents = messages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
@@ -60,11 +79,16 @@ async function callGemini(
     },
   };
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    throw wrapNetworkError(err, 'Google Gemini API', false);
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -87,15 +111,22 @@ async function callOpenAiCompatible(
   messages: { role: 'user' | 'assistant'; content: string }[],
   expectJson: boolean
 ): Promise<string> {
+  const apiKey = settings.apiKey.trim();
   const base = (settings.baseUrl.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const isOpenAiOfficial = base.includes('api.openai.com');
+
+  if (/^AIza/i.test(apiKey) && isOpenAiOfficial) {
+    throw new Error('偵測到 AIza 開頭的 Google Gemini 金鑰，請切換至「Google Gemini」分頁使用。');
+  }
+
   const model = settings.model.trim() || 'gpt-4o-mini';
   const url = `${base}/chat/completions`;
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (settings.apiKey.trim()) {
-    headers.Authorization = `Bearer ${settings.apiKey.trim()}`;
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
   }
 
   const body: Record<string, unknown> = {
@@ -108,11 +139,16 @@ async function callOpenAiCompatible(
     ...(expectJson ? { response_format: { type: 'json_object' } } : {}),
   };
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    throw wrapNetworkError(err, base, isOpenAiOfficial);
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -150,6 +186,19 @@ async function dispatchTextCall(
     return callOpenAiCompatible(settings, systemPrompt, messages, expectJson);
   }
   throw new Error('未支援的 API 供應商。');
+}
+
+export async function testApiConnection(settings: ApiSettings): Promise<string> {
+  if (settings.provider === 'demo') {
+    return 'Demo 預覽模式可離線使用';
+  }
+  await dispatchTextCall(
+    settings,
+    'Reply with OK.',
+    [{ role: 'user', content: 'OK' }],
+    false
+  );
+  return '連線成功';
 }
 
 export async function runGuidedTurn(

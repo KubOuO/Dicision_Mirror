@@ -22,6 +22,7 @@ export function BaselineWorkspace({
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastText, setLastText] = useState<string | null>(null);
   const [showDecisionBox, setShowDecisionBox] = useState(false);
   const [decisionText, setDecisionText] = useState(session.finalDecision.customDecisionText);
 
@@ -35,6 +36,7 @@ export function BaselineWorkspace({
   const executeBaseline = async (latestSession: DecisionSession, userText: string) => {
     setIsLoading(true);
     setError(null);
+    setLastText(userText);
     try {
       const reply = await runBaselineTurn(latestSession, apiSettings, userText);
       onUpdateSession((prev) => ({
@@ -201,8 +203,18 @@ export function BaselineWorkspace({
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-              {error}
+            <div className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+              <span>{error}</span>
+              {lastText !== null && (
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => void executeBaseline(session, lastText)}
+                  className="shrink-0 rounded-md bg-white px-2.5 py-1 font-medium text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100"
+                >
+                  重試
+                </button>
+              )}
             </div>
           )}
 

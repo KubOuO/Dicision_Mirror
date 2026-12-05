@@ -71,6 +71,7 @@ export function App() {
   const handleSaveSettings = (next: ApiSettings) => {
     setApiSettings(next);
     saveApiSettings(next);
+    setReportError(null);
   };
 
   const handleDeleteSession = (id: string) => {
