@@ -15,23 +15,84 @@ const PROVIDERS: { id: ApiProvider; label: string }[] = [
   { id: 'openai', label: 'OpenAI 相容' },
 ];
 
-const OPENAI_PRESETS = [
-  { label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
-  { label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
-  { label: 'Ollama', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1' },
-  { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+const GEMINI_MODELS = [
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite' },
+  { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+  { id: 'gemini-3.1-pro-preview', label: 'gemini-3.1-pro-preview' },
 ];
+
+const OPENAI_PRESETS = [
+  {
+    label: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    models: [
+      'openai/gpt-4o-mini',
+      'openai/gpt-4o',
+      'openai/o3-mini',
+      'anthropic/claude-3.5-sonnet',
+      'anthropic/claude-3.7-sonnet',
+      'google/gemini-2.5-flash',
+      'deepseek/deepseek-chat',
+      'meta-llama/llama-3.3-70b-instruct',
+    ],
+  },
+  {
+    label: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    models: [
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant',
+      'deepseek-r1-distill-llama-70b',
+      'qwen-qwq-32b',
+    ],
+  },
+  {
+    label: 'Ollama',
+    baseUrl: 'http://localhost:11434/v1',
+    models: ['llama3.1', 'qwen2.5', 'gemma3', 'deepseek-r1'],
+  },
+  {
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'o3-mini'],
+  },
+];
+
+const CUSTOM_MODEL_VALUE = '__custom__';
+
+function getModelOptions(provider: ApiProvider, baseUrl: string): { id: string; label: string }[] {
+  if (provider === 'gemini') {
+    return GEMINI_MODELS;
+  }
+  const matchedPreset = OPENAI_PRESETS.find((p) => baseUrl.includes(p.baseUrl));
+  const list = matchedPreset ? matchedPreset.models : OPENAI_PRESETS[0].models;
+  return list.map((id) => ({ id, label: id }));
+}
 
 export function ApiSettingsModal({ settings, onSave, onClose }: ApiSettingsModalProps) {
   const [draft, setDraft] = useState<ApiSettings>(settings);
+  const [customMode, setCustomMode] = useState<boolean>(() => {
+    if (settings.provider === 'demo') return false;
+    const opts = getModelOptions(settings.provider, settings.baseUrl);
+    return Boolean(settings.model && !opts.some((o) => o.id === settings.model));
+  });
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const modelOptions = getModelOptions(draft.provider, draft.baseUrl);
+  const effectiveModel = draft.model || modelOptions[0]?.id || '';
+  const selectValue = customMode ? CUSTOM_MODEL_VALUE : effectiveModel;
 
   const handleTest = async () => {
     setTesting(true);
     setTestResult(null);
     try {
-      const msg = await testApiConnection(draft);
+      const payload =
+        draft.provider === 'demo' ? draft : { ...draft, model: effectiveModel };
+      const msg = await testApiConnection(payload);
       setTestResult({ ok: true, message: msg });
     } catch (err) {
       setTestResult({
@@ -45,7 +106,7 @@ export function ApiSettingsModal({ settings, onSave, onClose }: ApiSettingsModal
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(draft);
+    onSave(draft.provider === 'demo' ? draft : { ...draft, model: effectiveModel });
     onClose();
   };
 
@@ -72,17 +133,18 @@ export function ApiSettingsModal({ settings, onSave, onClose }: ApiSettingsModal
                 type="button"
                 onClick={() => {
                   setTestResult(null);
+                  setCustomMode(false);
                   setDraft((prev) => ({
                     ...prev,
                     provider: p.id,
                     model:
                       p.id === 'gemini'
                         ? prev.provider === 'gemini'
-                          ? prev.model
+                          ? prev.model || 'gemini-2.5-flash'
                           : 'gemini-2.5-flash'
                         : p.id === 'openai'
                           ? prev.provider === 'openai'
-                            ? prev.model
+                            ? prev.model || 'openai/gpt-4o-mini'
                             : 'openai/gpt-4o-mini'
                           : '',
                     baseUrl:
@@ -112,10 +174,11 @@ export function ApiSettingsModal({ settings, onSave, onClose }: ApiSettingsModal
                       type="button"
                       onClick={() => {
                         setTestResult(null);
+                        setCustomMode(false);
                         setDraft((prev) => ({
                           ...prev,
                           baseUrl: preset.baseUrl,
-                          model: preset.model,
+                          model: preset.models[0],
                         }));
                       }}
                       className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
@@ -175,18 +238,42 @@ export function ApiSettingsModal({ settings, onSave, onClose }: ApiSettingsModal
                 <label className="mb-1.5 block text-xs font-medium text-slate-700">
                   Model
                 </label>
-                <input
-                  type="text"
-                  value={draft.model}
+                <select
+                  value={selectValue}
                   onChange={(e) => {
                     setTestResult(null);
-                    setDraft({ ...draft, model: e.target.value });
+                    const val = e.target.value;
+                    if (val === CUSTOM_MODEL_VALUE) {
+                      setCustomMode(true);
+                    } else {
+                      setCustomMode(false);
+                      setDraft({ ...draft, model: val });
+                    }
                   }}
-                  placeholder={
-                    draft.provider === 'gemini' ? 'gemini-2.5-flash' : 'openai/gpt-4o-mini'
-                  }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
-                />
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
+                >
+                  {modelOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_MODEL_VALUE}>自訂模型...</option>
+                </select>
+
+                {customMode && (
+                  <input
+                    type="text"
+                    value={draft.model}
+                    onChange={(e) => {
+                      setTestResult(null);
+                      setDraft({ ...draft, model: e.target.value });
+                    }}
+                    placeholder={
+                      draft.provider === 'gemini' ? 'gemini-2.5-flash' : 'openai/gpt-4o-mini'
+                    }
+                    className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
+                  />
+                )}
               </div>
             </>
           )}
