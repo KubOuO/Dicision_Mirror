@@ -13,7 +13,12 @@ import {
   SkipForward,
   Sparkles,
 } from 'lucide-react';
-import { PHASES, PHASE_MAP } from '../constants/decisionConfig';
+import {
+  MAX_QUESTIONS_PER_PHASE,
+  NEXT_PHASE_MAP,
+  PHASES,
+  PHASE_MAP,
+} from '../constants/decisionConfig';
 import { runGuidedTurn } from '../services/llmClient';
 import type { UserControlAction } from '../services/prompts';
 import type { ApiSettings, DecisionSession, PhaseId } from '../types/decision';
@@ -128,12 +133,60 @@ export function GuidedWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.id]);
 
+  const countPhaseQuestions = (targetSession: DecisionSession, phase: PhaseId) =>
+    targetSession.messages.filter((m) => m.role === 'assistant' && m.phase === phase).length;
+
+  const askedInCurrentPhase = countPhaseQuestions(session, session.currentPhase);
+  const reachedPhaseCap = askedInCurrentPhase >= MAX_QUESTIONS_PER_PHASE;
+
   const sendUserText = (text: string) => {
     const clean = text.trim();
     if (!clean || isLoading) return;
     setInput('');
     setSelectedOptions([]);
     setCustomFocused(false);
+
+    if (reachedPhaseCap) {
+      const nextPhase = NEXT_PHASE_MAP[session.currentPhase];
+      if (nextPhase) {
+        const userMsg = {
+          id: uid('msg'),
+          role: 'user' as const,
+          content: clean,
+          timestamp: Date.now(),
+          phase: session.currentPhase,
+        };
+        const nextSession: DecisionSession = {
+          ...session,
+          currentPhase: nextPhase,
+          messages: [...session.messages, userMsg],
+        };
+        onUpdateSession(() => nextSession);
+        void executeTurn(nextSession, clean, 'normal');
+      } else {
+        const userMsg = {
+          id: uid('msg'),
+          role: 'user' as const,
+          content: clean,
+          timestamp: Date.now(),
+          phase: session.currentPhase,
+        };
+        const closingMsg = {
+          id: uid('msg'),
+          role: 'assistant' as const,
+          content: '所有階段的關鍵提問已完成。請點擊右上角「產出報告」檢視完整分析並確認你的最終決定。',
+          timestamp: Date.now(),
+          aiRole: 'Synthesizer' as const,
+          framework: '決策整合',
+        };
+        onUpdateSession((prev) => ({
+          ...prev,
+          messages: [...prev.messages, userMsg, closingMsg],
+        }));
+      }
+      return;
+    }
+
     const userMsg = {
       id: uid('msg'),
       role: 'user' as const,
@@ -179,6 +232,15 @@ export function GuidedWorkspace({
 
   const handleControlAction = (action: UserControlAction, label: string) => {
     if (isLoading) return;
+    if (reachedPhaseCap) {
+      if (action === 'skip') {
+        const nextPhase = NEXT_PHASE_MAP[session.currentPhase];
+        if (nextPhase) {
+          handleJumpPhase(nextPhase);
+        }
+      }
+      return;
+    }
     const userMsg = {
       id: uid('msg'),
       role: 'user' as const,
@@ -198,6 +260,14 @@ export function GuidedWorkspace({
   const handleJumpPhase = (phaseId: PhaseId) => {
     if (phaseId === session.currentPhase) return;
     const targetMeta = PHASE_MAP[phaseId];
+    const targetCount = countPhaseQuestions(session, phaseId);
+    if (targetCount >= MAX_QUESTIONS_PER_PHASE) {
+      onUpdateSession((prev) => ({
+        ...prev,
+        currentPhase: phaseId,
+      }));
+      return;
+    }
     const transitionMsg = {
       id: uid('msg'),
       role: 'user' as const,
@@ -259,6 +329,11 @@ export function GuidedWorkspace({
                 />
                 <span>
                   {phase.step}. {phase.label}
+                  {isActive && (
+                    <span className="ml-1 opacity-75 tabular-nums">
+                      {askedInCurrentPhase}/{MAX_QUESTIONS_PER_PHASE}
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -501,7 +576,7 @@ export function GuidedWorkspace({
             <div className="mb-2.5 flex flex-wrap gap-1.5">
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || (reachedPhaseCap && !NEXT_PHASE_MAP[session.currentPhase])}
                 onClick={() => handleControlAction('skip', '跳過這個問題')}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
               >
@@ -510,7 +585,7 @@ export function GuidedWorkspace({
               </button>
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || reachedPhaseCap}
                 onClick={() => handleControlAction('why', '為什麼問這個問題？')}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
               >
@@ -519,7 +594,7 @@ export function GuidedWorkspace({
               </button>
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || reachedPhaseCap}
                 onClick={() => handleControlAction('devils_advocate', '請提出反方觀點')}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
               >
@@ -528,7 +603,7 @@ export function GuidedWorkspace({
               </button>
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || reachedPhaseCap}
                 onClick={() => handleControlAction('summarize', '請整理目前階段摘要')}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
               >

@@ -67,6 +67,16 @@ export const PHASES: PhaseMeta[] = [
   },
 ];
 
+export const MAX_QUESTIONS_PER_PHASE = 5;
+
+export const NEXT_PHASE_MAP: Partial<Record<PhaseId, PhaseId>> = {
+  problem_discovery: 'self_discovery',
+  self_discovery: 'blind_spot_discovery',
+  blind_spot_discovery: 'holistic_analysis',
+  holistic_analysis: 'rational_evaluation',
+  rational_evaluation: 'decision_reflection',
+};
+
 export const PHASE_MAP: Record<PhaseId, PhaseMeta> = PHASES.reduce(
   (acc, phase) => {
     acc[phase.id] = phase;

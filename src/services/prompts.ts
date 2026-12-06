@@ -1,3 +1,4 @@
+import { MAX_QUESTIONS_PER_PHASE, NEXT_PHASE_MAP } from '../constants/decisionConfig';
 import type { DecisionSession } from '../types/decision';
 
 export type UserControlAction =
@@ -11,8 +12,16 @@ export function buildGuidedSystemPrompt(
   session: DecisionSession,
   action: UserControlAction = 'normal'
 ): string {
+  const askedInPhase = session.messages.filter(
+    (m) => m.role === 'assistant' && m.phase === session.currentPhase
+  ).length;
+  const nextPhase = NEXT_PHASE_MAP[session.currentPhase];
+  const isFinalQuestionOfPhase = askedInPhase >= MAX_QUESTIONS_PER_PHASE - 1;
+
   const stateSnapshot = {
     currentPhase: session.currentPhase,
+    askedInCurrentPhase: askedInPhase,
+    maxQuestionsPerPhase: MAX_QUESTIONS_PER_PHASE,
     problemStatement: session.problemStatement,
     problemConfirmed: session.problemConfirmed,
     minerva: session.minerva,
@@ -37,7 +46,7 @@ export function buildGuidedSystemPrompt(
     mcdaCriteria: session.mcda.criteria.map((c) => `${c.name}(${c.weight}%)`),
   };
 
-  const actionInstruction =
+  const baseActionInstruction =
     action === 'why'
       ? '使用者要求你解釋「為什麼提出上一個問題」，請先清楚簡短地說明提問動機與對決策的影響，再補上一個溫和的後續引導問題。'
       : action === 'devils_advocate'
@@ -46,13 +55,19 @@ export function buildGuidedSystemPrompt(
           ? '使用者選擇跳過上一個問題。請尊重使用者選擇，不重複追問同一件事，改從另一個低負擔且高資訊價值的角度切入或建議進入下一階段。'
           : action === 'summarize'
             ? '使用者要求「產生階段性摘要」。請在 phaseSummary 清楚整理目前階段已確認的要點與尚未明朗處，並於 question 詢問使用者是否需要修正或直接推進。'
-            : '請依據對話脈絡與資訊缺口，決定最適合的下一步提問或建議推進階段。';
+            : '請依據對話脈絡與資訊缺口，提出對最終決斷影響最大的核心問題，或建議推進階段。';
+
+  const actionInstruction = isFinalQuestionOfPhase
+    ? `${baseActionInstruction} 警告：這是本階段最後 1 題（第 ${MAX_QUESTIONS_PER_PHASE}/${MAX_QUESTIONS_PER_PHASE} 題上限）。請只問最具決定性的問題並將 phaseReadyToAdvance 設為 true${
+        nextPhase ? `，suggestedNextPhase 設為 "${nextPhase}"` : ''
+      }。`
+    : baseActionInstruction;
 
   return `你是 Decision Mirror，一位專注於人機協作（HAII）的決策思考夥伴。
 核心原則：
 1. 絕對不替使用者做決定，也不迎合使用者；透過精準提問、挑戰未驗證假設與結構化分析協助思考。
 2. 語言：使用繁體中文回應（可保留 Minerva、WRAP、MCDA 等框架專有名詞）。
-3. 每次只提出「一個主要問題」，避免重複詢問使用者已提供過的資訊。
+3. 高槓桿提問與題數上限：每個階段最多只能提問 ${MAX_QUESTIONS_PER_PHASE} 題（本階段目前已問 ${askedInPhase} 題，通常 2–3 題即可完成）。只詢問「會大程度影響最終決斷、改變方案排序或推翻關鍵假設」的問題，嚴禁瑣碎追問或重複詢問已知資訊。
 4. 嚴格區分「事實（fact）」、「假設（assumption）」、「推論（inference）」與「未知（unknown）」；資料不足時明確標示 unknown，絕不編造事實。
 5. 依照階段選擇對應框架與角色：
    - problem_discovery：使用 Minerva 四要素（現況/目標/障礙/限制）釐清核心問題，角色通常為 Explorer。

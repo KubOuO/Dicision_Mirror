@@ -1,3 +1,4 @@
+import { MAX_QUESTIONS_PER_PHASE, NEXT_PHASE_MAP } from '../constants/decisionConfig';
 import type {
   ApiSettings,
   DecisionReport,
@@ -207,9 +208,28 @@ export async function runGuidedTurn(
   latestUserText: string,
   action: UserControlAction = 'normal'
 ): Promise<GuidedAiResponse> {
+  const askedInPhase = session.messages.filter(
+    (m) => m.role === 'assistant' && m.phase === session.currentPhase
+  ).length;
+  const nextPhase = NEXT_PHASE_MAP[session.currentPhase];
+  const reachedCap = askedInPhase >= MAX_QUESTIONS_PER_PHASE - 1;
+
+  const enforcePhaseCap = (res: GuidedAiResponse): GuidedAiResponse => {
+    if (!reachedCap || !nextPhase) {
+      return { ...res, phase: session.currentPhase };
+    }
+    return {
+      ...res,
+      phase: session.currentPhase,
+      phaseReadyToAdvance: true,
+      suggestedNextPhase: res.suggestedNextPhase || nextPhase,
+      phaseSummary: res.phaseSummary || '已達本階段提問上限，建議進入下一階段。',
+    };
+  };
+
   if (settings.provider === 'demo') {
     await sleep(450);
-    return generateDemoGuidedResponse(session, latestUserText, action);
+    return enforcePhaseCap(generateDemoGuidedResponse(session, latestUserText, action));
   }
 
   const systemPrompt = buildGuidedSystemPrompt(session, action);
@@ -231,8 +251,8 @@ export async function runGuidedTurn(
           .map((item) => item.trim())
           .slice(0, 5)
       : undefined;
-    return {
-      phase: parsed.phase || session.currentPhase,
+    return enforcePhaseCap({
+      phase: session.currentPhase,
       role: parsed.role || 'Explorer',
       framework: parsed.framework || '決策思考框架',
       question: parsed.question || raw,
@@ -248,16 +268,16 @@ export async function runGuidedTurn(
       newOptions: parsed.newOptions,
       epistemicUpdates: parsed.epistemicUpdates,
       mcdaSuggestion: parsed.mcdaSuggestion,
-    };
+    });
   } catch {
     // Safe fallback if model returned plain text instead of strict JSON
-    return {
+    return enforcePhaseCap({
       phase: session.currentPhase,
       role: 'Explorer',
       framework: '自由對話分析',
       question: raw,
       questionPurpose: '延續思考脈絡（模型回傳純文字格式，已自動容錯顯示）。',
-    };
+    });
   }
 }
 
