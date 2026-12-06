@@ -23,6 +23,7 @@ export function BaselineWorkspace({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastText, setLastText] = useState<string | null>(null);
+  const [streamingReply, setStreamingReply] = useState('');
   const [showDecisionBox, setShowDecisionBox] = useState(false);
   const [decisionText, setDecisionText] = useState(session.finalDecision.customDecisionText);
 
@@ -31,14 +32,17 @@ export function BaselineWorkspace({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session.messages.length, isLoading]);
+  }, [session.messages.length, isLoading, streamingReply]);
 
   const executeBaseline = async (latestSession: DecisionSession, userText: string) => {
     setIsLoading(true);
     setError(null);
+    setStreamingReply('');
     setLastText(userText);
     try {
-      const reply = await runBaselineTurn(latestSession, apiSettings, userText);
+      const reply = await runBaselineTurn(latestSession, apiSettings, userText, (partial) => {
+        setStreamingReply(partial);
+      });
       onUpdateSession((prev) => ({
         ...prev,
         messages: [
@@ -55,6 +59,7 @@ export function BaselineWorkspace({
       setError(err instanceof Error ? err.message : '呼叫 AI 時發生錯誤');
     } finally {
       setIsLoading(false);
+      setStreamingReply('');
     }
   };
 
@@ -196,10 +201,18 @@ export function BaselineWorkspace({
           ))}
 
           {isLoading && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>回覆生成中...</span>
-            </div>
+            streamingReply ? (
+              <div className="flex justify-start">
+                <div className="max-w-[85%] rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-slate-900">
+                  {streamingReply}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>回覆生成中...</span>
+              </div>
+            )
           )}
 
           {error && (

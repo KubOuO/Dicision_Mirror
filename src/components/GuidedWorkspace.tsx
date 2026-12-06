@@ -56,6 +56,7 @@ export function GuidedWorkspace({
   const [mobilePane, setMobilePane] = useState<'chat' | 'panel'>('chat');
   const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
   const [customFocused, setCustomFocused] = useState(false);
+  const [streamingQuestion, setStreamingQuestion] = useState('');
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -63,7 +64,7 @@ export function GuidedWorkspace({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session.messages.length, isLoading]);
+  }, [session.messages.length, isLoading, streamingQuestion]);
 
   // Auto-switch right panel to Analysis when entering phase 4 or 5
   useEffect(() => {
@@ -82,11 +83,14 @@ export function GuidedWorkspace({
   ) => {
     setIsLoading(true);
     setError(null);
+    setStreamingQuestion('');
     setSelectedOptions([]);
     setCustomFocused(false);
     setLastAction({ text: userText, action });
     try {
-      const res = await runGuidedTurn(latestSession, apiSettings, userText, action);
+      const res = await runGuidedTurn(latestSession, apiSettings, userText, action, (partial) => {
+        setStreamingQuestion(partial);
+      });
       onUpdateSession((prev) => {
         const merged = mergeGuidedResponseIntoSession(prev, res);
         const assistantMsg = {
@@ -117,6 +121,7 @@ export function GuidedWorkspace({
       setError(err instanceof Error ? err.message : '呼叫 AI 時發生錯誤');
     } finally {
       setIsLoading(false);
+      setStreamingQuestion('');
     }
   };
 
@@ -546,10 +551,26 @@ export function GuidedWorkspace({
             })}
 
             {isLoading && (
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>思考下一個關鍵提問...</span>
-              </div>
+              streamingQuestion ? (
+                <div className="max-w-[90%] space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${PHASE_MAP[session.currentPhase].badgeClass}`}
+                    >
+                      {PHASE_MAP[session.currentPhase].label}
+                    </span>
+                    <Loader2 className="h-3 w-3 animate-spin text-slate-400" />
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-sm leading-relaxed text-slate-900">
+                    <p className="whitespace-pre-wrap">{streamingQuestion}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>思考下一個關鍵提問...</span>
+                </div>
+              )
             )}
 
             {error && (
