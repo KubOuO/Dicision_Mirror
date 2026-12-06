@@ -225,12 +225,20 @@ export async function runGuidedTurn(
   const raw = await dispatchTextCall(settings, systemPrompt, chatHistory, true);
   try {
     const parsed = extractJsonObject<GuidedAiResponse>(raw);
+    const cleanedOptions = Array.isArray(parsed.questionOptions)
+      ? parsed.questionOptions
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim())
+          .slice(0, 5)
+      : undefined;
     return {
       phase: parsed.phase || session.currentPhase,
       role: parsed.role || 'Explorer',
       framework: parsed.framework || '決策思考框架',
       question: parsed.question || raw,
       questionPurpose: parsed.questionPurpose || '釐清影響決策的關鍵資訊。',
+      questionOptions: cleanedOptions?.length ? cleanedOptions : undefined,
+      allowMultiple: Boolean(parsed.allowMultiple),
       phaseReadyToAdvance: Boolean(parsed.phaseReadyToAdvance),
       phaseSummary: parsed.phaseSummary,
       suggestedNextPhase: parsed.suggestedNextPhase,

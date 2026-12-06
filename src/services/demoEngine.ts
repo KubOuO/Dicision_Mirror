@@ -41,6 +41,12 @@ export function generateDemoGuidedResponse(
       question:
         '提出上一個問題，是為了確認這個考量究竟來自「你自己的真實需求」還是「短期焦慮或外部期待」。若你願意，請告訴我：如果這個顧慮不存在，你的直覺會傾向哪一邊？',
       questionPurpose: '向你說明提問背後的決策假設，確保你掌握思考主動權。',
+      questionOptions: [
+        `直覺傾向「${optA}」`,
+        `直覺傾向「${optB}」`,
+        '兩邊都各有吸引點，很難選',
+      ],
+      allowMultiple: false,
     };
   }
 
@@ -52,6 +58,12 @@ export function generateDemoGuidedResponse(
       question:
         '讓我從反方角度提出一個尖銳假設：如果我們現在擔心的「風險」，其實被過度放大，反而是為了替「維持現狀的舒適感」找合理理由呢？這兩個選擇中，哪一個若錯過了在五年後會讓你更後悔？',
       questionPurpose: '透過反方視角測試現有偏好是否源自損失趨避偏誤。',
+      questionOptions: [
+        `錯過「${optB}」會更後悔`,
+        `錯過「${optA}」的穩定才可惜`,
+        '其實我對兩者的實際風險都還不夠了解',
+      ],
+      allowMultiple: false,
       epistemicUpdates: [
         { text: '可能存在因熟悉現狀而產生的現狀偏誤（Status Quo Bias）', kind: 'assumption' },
       ],
@@ -65,6 +77,11 @@ export function generateDemoGuidedResponse(
       framework: '階段性摘要',
       question: '右側工作板已同步更新目前的脈絡。請確認是否有需要修正的地方；若無誤，你可以點擊下方按鈕進入下一階段，或補充你最想討論的細節。',
       questionPurpose: '協助你核對目前共構的理解是否準確。',
+      questionOptions: [
+        '右側摘要大致準確，可以繼續往下',
+        '我有想補充或修正的條件',
+      ],
+      allowMultiple: false,
       phaseReadyToAdvance: true,
       phaseSummary: `目前已完成「${session.problemStatement || session.initialPrompt.slice(0, 28)}」的階段性整理，右側已列出初步事實、假設與選項。`,
       suggestedNextPhase: getNextPhase(phase),
@@ -79,8 +96,15 @@ export function generateDemoGuidedResponse(
           role: 'Explorer',
           framework: 'Minerva 思考架構（參考框架）',
           question:
-            '我們先不急著二選一。從你的敘述中，我先初步拆解了現況與兩難。在「不可妥協的限制（Constraints）」方面，未來 1 年內有哪些底線是你絕對不能接受犧牲的？（例如：最低經濟安全線、健康作息、或特定關係）',
+            '我們先不急著二選一。從你的敘述中，我先初步拆解了現況與兩難。在「不可妥協的限制（Constraints）」方面，未來 1 年內有哪些底線是你絕對不能接受犧牲的？',
           questionPurpose: '先確立不可妥協的底線，避免後續比較出看似划算卻無法接受的方案。',
+          questionOptions: [
+            '最低生活費與經濟安全線',
+            '身心健康與基本作息時間',
+            '與家人／重要關係的相處品質',
+            '未來 1–2 年仍保有轉圜餘地',
+          ],
+          allowMultiple: true,
           problemStatement: `在「${optA}」與「${optB}」之間，尋找兼顧核心需求與可承受風險的決策路徑`,
           minerva: {
             currentState: session.initialPrompt,
@@ -115,6 +139,11 @@ export function generateDemoGuidedResponse(
         question:
           '我已將你提到的條件更新至右側的「Minerva 問題拆解」與「問題定義」。你可以直接點擊右側文字微調；確認無誤後，我們就可以進入「探索自我價值觀」。',
         questionPurpose: '確認問題定義是否真正對準你想解決的痛點。',
+        questionOptions: [
+          '問題定義符合現況，準備探索價值觀',
+          '我還想再補充一個背景限制',
+        ],
+        allowMultiple: false,
         phaseReadyToAdvance: true,
         phaseSummary: '已完成現況、目標、障礙與限制的初步拆解，並建立基準選項。',
         suggestedNextPhase: 'self_discovery',
@@ -134,8 +163,15 @@ export function generateDemoGuidedResponse(
           role: 'Explorer',
           framework: '蘇格拉底式提問',
           question:
-            '如果完全不需要向家人、朋友或同儕交代，也不考慮外界眼光，單純問你自己在未來 2 年最想體驗或累積什麼能力，哪一個畫面更讓你覺得「這才是我」？',
+            '如果完全不需要向家人、朋友或同儕交代，也不考慮外界眼光，單純問你自己在未來 2 年最想體驗或累積什麼，哪一個價值最接近你心裡真正想要的？',
           questionPurpose: '剝離外在期待與社會比較，找出真正屬於你的內在價值排序。',
+          questionOptions: [
+            '專業能力的快速突破與自主權',
+            '生活餘裕、穩定感與可控節奏',
+            '探索未知世界與累積不同人生體驗',
+            '深耕有信任感的人際與合作關係',
+          ],
+          allowMultiple: true,
           newValues: [
             { label: '長期能力累積與自主性', priority: 'core', nonNegotiable: false },
             { label: '財務安全感與心理餘裕', priority: 'important', nonNegotiable: true },
@@ -149,6 +185,11 @@ export function generateDemoGuidedResponse(
         question:
           '這點非常關鍵！我已將你的核心價值整理到右側「個人價值觀」區塊，你可以點擊確認或補充權重。接下來我們進入 WRAP 框架，一起找看看有沒有 A 與 B 之外的第三種可能。',
         questionPurpose: '收斂核心價值並準備跳脫二元對立框架。',
+        questionOptions: [
+          '價值觀已對齊，進入盲點探索',
+          '我想區分哪些是外部壓力而非自身期待',
+        ],
+        allowMultiple: false,
         phaseReadyToAdvance: true,
         phaseSummary: '已辨識核心價值觀與外在壓力來源，接下來將運用 WRAP 擴展選項並檢驗假設。',
         suggestedNextPhase: 'blind_spot_discovery',
@@ -172,8 +213,15 @@ export function generateDemoGuidedResponse(
           role: 'Challenger',
           framework: 'WRAP 決策框架（Widen & Reality-Test）',
           question:
-            '很多決策卡關是因為我們陷入「非 A 即 B」的窄框架。如果存在一個「低成本試水溫」的第三選項（例如先用兼職/專案/短期試行/談判新條件來驗證），你覺得這個中間方案缺了什麼，或有哪個假設是你一直還沒實際查證的？',
+            '很多決策卡關是因為我們陷入「非 A 即 B」的窄框架。如果存在一個「低成本試水溫」的第三選項（例如先用兼職／短期試行／談判折衷條件來驗證），你覺得最大的阻力或未驗證假設是什麼？',
           questionPurpose: '擴大選項集合（Widen Options）並把隱含猜測轉為可驗證的假設。',
+          questionOptions: [
+            '擔心時間與精力無法同時兼顧',
+            '其實從未實際詢問過對方是否接受折衷條件',
+            '害怕錯過這次就再也沒有機會（稀缺假設）',
+            '低成本試行確實可行，值得納入比較',
+          ],
+          allowMultiple: false,
           newOptions: [
             {
               title: '低成本試行 / 階段性折衷方案（選項 C）',
@@ -198,6 +246,11 @@ export function generateDemoGuidedResponse(
         question:
           '很有洞察力的回答。右側已將這個盲點標記為「假設 / 未知」。我們準備進入全局分析，同時評估短期與長期代價。',
         questionPurpose: '完成盲點與替代方案盤點，準備進入風險與機會分析。',
+        questionOptions: [
+          '進入全局風險與機會分析',
+          '再多檢查一個可能忽略的偏誤',
+        ],
+        allowMultiple: false,
         phaseReadyToAdvance: true,
         phaseSummary: '已納入折衷替代方案並辨識出關鍵未驗證假設。',
         suggestedNextPhase: 'holistic_analysis',
@@ -213,8 +266,15 @@ export function generateDemoGuidedResponse(
         role: 'Strategist',
         framework: '全局影響分析（Holistic Analysis）',
         question:
-          '從全局來看：如果選了你目前較心動的方案，但 6 個月後最壞的情況真的發生了，你的「停損機制」或退路是什麼？目前還缺少哪一項外部資訊最值得你這週去確認？',
+          '從全局來看：如果選了你目前較心動的方案，但 6 個月後最壞的情況真的發生了，你的「停損機制」或目前最需要補強的外部資訊是什麼？',
         questionPurpose: '評估最壞情境承受度、決策可逆性與高價值未知資訊。',
+        questionOptions: [
+          '先預留 6 個月以上緊急預備金作停損',
+          '向有經驗的過來人打聽真實工作／生活狀態',
+          '設定明確的 3 個月檢核點，不適合就撤回',
+          '與重要利害關係人先對齊預期再行動',
+        ],
+        allowMultiple: true,
         phaseReadyToAdvance: assistantTurnsInPhase >= 1,
         phaseSummary:
           assistantTurnsInPhase >= 1
@@ -234,8 +294,15 @@ export function generateDemoGuidedResponse(
         role: 'Strategist',
         framework: 'MCDA 多準則決策分析',
         question:
-          '我已幫你在右側「Analysis / MCDA」面板建立了一組暫定準則與 1–5 分初步估計。請試著調整右側的權重滑桿與分數，看看當哪個準則權重拉高時，第一名會改變？調整完後告訴我哪個結果最符合你的真實感受。',
+          '我已幫你在右側「Analysis / MCDA」面板建立了一組暫定準則與 1–5 分初步估計。試著拖動右側權重滑桿觀察排名變化後，你目前覺得哪個結果最貼近真實感受？',
         questionPurpose: '透過敏感度分析檢驗主觀偏好與量化排序之間是否一致。',
+        questionOptions: [
+          `矩陣結果符合直覺，傾向「${optC}」`,
+          `調整權重後仍傾向「${optA}」`,
+          `調整權重後仍傾向「${optB}」`,
+          '分數很接近，需要進入最終反思權衡',
+        ],
+        allowMultiple: false,
         phaseReadyToAdvance: true,
         phaseSummary: 'MCDA 權重矩陣與即時圖表已就緒，可進入最終決策反思與報告產出。',
         suggestedNextPhase: 'decision_reflection',
@@ -273,6 +340,13 @@ export function generateDemoGuidedResponse(
         question:
           '經過這幾輪拆解與檢驗，你現在傾向做什麼決定？（也可以選擇「暫不決定，先驗證特定資訊」）。確認後，點擊右上角的「產出報告」，就能檢視完整 9 大區塊決策報告並正式記錄你的最終選擇。',
         questionPurpose: '將最終判斷權交還給你，並把思考轉化為具體可執行的下一步。',
+        questionOptions: [
+          `傾向選擇「${optA}」`,
+          `傾向選擇「${optB}」`,
+          '傾向先用折衷／試行方案測試',
+          '暫不決定，先驗證關鍵未知資訊',
+        ],
+        allowMultiple: false,
         phaseReadyToAdvance: false,
       };
     }

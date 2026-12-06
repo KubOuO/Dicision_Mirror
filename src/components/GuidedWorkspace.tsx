@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   FileText,
   HelpCircle,
   Loader2,
+  PenLine,
   Send,
   Settings,
   ShieldAlert,
@@ -47,8 +49,11 @@ export function GuidedWorkspace({
   );
   const [rightTab, setRightTab] = useState<'overview' | 'analysis'>('overview');
   const [mobilePane, setMobilePane] = useState<'chat' | 'panel'>('chat');
+  const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
+  const [customFocused, setCustomFocused] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const initialTriggeredRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -72,6 +77,8 @@ export function GuidedWorkspace({
   ) => {
     setIsLoading(true);
     setError(null);
+    setSelectedOptions([]);
+    setCustomFocused(false);
     setLastAction({ text: userText, action });
     try {
       const res = await runGuidedTurn(latestSession, apiSettings, userText, action);
@@ -86,6 +93,8 @@ export function GuidedWorkspace({
           aiRole: res.role,
           framework: res.framework,
           questionPurpose: res.questionPurpose,
+          questionOptions: res.questionOptions,
+          allowMultiple: res.allowMultiple,
           phaseSuggestion:
             res.phaseReadyToAdvance && res.suggestedNextPhase
               ? {
@@ -119,15 +128,16 @@ export function GuidedWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.id]);
 
-  const handleSend = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!input.trim() || isLoading) return;
-    const text = input.trim();
+  const sendUserText = (text: string) => {
+    const clean = text.trim();
+    if (!clean || isLoading) return;
     setInput('');
+    setSelectedOptions([]);
+    setCustomFocused(false);
     const userMsg = {
       id: uid('msg'),
       role: 'user' as const,
-      content: text,
+      content: clean,
       timestamp: Date.now(),
       phase: session.currentPhase,
     };
@@ -136,7 +146,35 @@ export function GuidedWorkspace({
       messages: [...session.messages, userMsg],
     };
     onUpdateSession(() => nextSession);
-    void executeTurn(nextSession, text, 'normal');
+    void executeTurn(nextSession, clean, 'normal');
+  };
+
+  const handleSend = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (isLoading) return;
+    const typed = input.trim();
+    if (selectedOptions.length > 0 && typed) {
+      sendUserText(`${selectedOptions.join('、')}；補充：${typed}`);
+      return;
+    }
+    if (selectedOptions.length > 0) {
+      sendUserText(selectedOptions.join('、'));
+      return;
+    }
+    if (typed) {
+      sendUserText(typed);
+    }
+  };
+
+  const handleFocusOtherInput = () => {
+    setCustomFocused(true);
+    textareaRef.current?.focus();
+  };
+
+  const handleToggleOption = (opt: string) => {
+    setSelectedOptions((prev) =>
+      prev.includes(opt) ? prev.filter((item) => item !== opt) : [...prev, opt]
+    );
   };
 
   const handleControlAction = (action: UserControlAction, label: string) => {
@@ -304,7 +342,7 @@ export function GuidedWorkspace({
           </div>
 
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-6">
-            {session.messages.map((msg) => {
+            {session.messages.map((msg, msgIdx) => {
               if (msg.role === 'user') {
                 return (
                   <div key={msg.id} className="flex justify-end">
@@ -321,6 +359,7 @@ export function GuidedWorkspace({
                 );
               }
 
+              const isLatestMessage = msgIdx === session.messages.length - 1;
               const phaseMeta = msg.phase ? PHASE_MAP[msg.phase] : PHASE_MAP[session.currentPhase];
               return (
                 <div key={msg.id} className="max-w-[90%] space-y-2">
@@ -350,6 +389,65 @@ export function GuidedWorkspace({
                       </div>
                     )}
                   </div>
+
+                  {isLatestMessage && !isLoading && (msg.questionOptions?.length ?? 0) > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {msg.questionOptions!.map((opt) => {
+                        const isSelected = selectedOptions.includes(opt);
+                        if (msg.allowMultiple) {
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => handleToggleOption(opt)}
+                              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition ${
+                                isSelected
+                                  ? 'border-slate-900 bg-slate-900 text-white'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                              }`}
+                            >
+                              {isSelected && <Check className="h-3 w-3 shrink-0" />}
+                              <span>{opt}</span>
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => sendUserText(opt)}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={handleFocusOtherInput}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                          customFocused
+                            ? 'border-blue-500 bg-blue-50 text-blue-700'
+                            : 'border-dashed border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:text-slate-900'
+                        }`}
+                      >
+                        <PenLine className="h-3 w-3" />
+                        <span>其他（自行輸入）</span>
+                      </button>
+
+                      {msg.allowMultiple && selectedOptions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSend()}
+                          className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                        >
+                          <span>送出所選 ({selectedOptions.length})</span>
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {msg.phaseSuggestion && (
                     <div className="rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 text-xs text-slate-800">
@@ -441,6 +539,7 @@ export function GuidedWorkspace({
 
             <form onSubmit={handleSend} className="flex items-end gap-2">
               <textarea
+                ref={textareaRef}
                 rows={2}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -450,12 +549,20 @@ export function GuidedWorkspace({
                     handleSend();
                   }
                 }}
-                placeholder="輸入你的想法或補充條件..."
-                className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                placeholder={
+                  customFocused
+                    ? '輸入你的自訂回答...'
+                    : '輸入你的想法或補充條件...'
+                }
+                className={`flex-1 resize-none rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white ${
+                  customFocused
+                    ? 'border-blue-500 bg-white ring-2 ring-blue-500/15'
+                    : 'border-slate-200 bg-slate-50/50'
+                }`}
               />
               <button
                 type="submit"
-                disabled={!input.trim() || isLoading}
+                disabled={(!input.trim() && selectedOptions.length === 0) || isLoading}
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-300"
                 aria-label="送出"
               >

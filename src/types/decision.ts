@@ -81,6 +81,8 @@ export interface ChatMessage {
   aiRole?: AiRole;
   framework?: string;
   questionPurpose?: string;
+  questionOptions?: string[];
+  allowMultiple?: boolean;
   phaseSuggestion?: {
     summary: string;
     nextPhase: PhaseId;
@@ -165,6 +167,8 @@ export interface GuidedAiResponse {
   framework: string;
   question: string;
   questionPurpose: string;
+  questionOptions?: string[];
+  allowMultiple?: boolean;
   phaseReadyToAdvance?: boolean;
   phaseSummary?: string;
   suggestedNextPhase?: PhaseId;

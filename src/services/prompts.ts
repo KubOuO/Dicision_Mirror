@@ -62,7 +62,8 @@ export function buildGuidedSystemPrompt(
    - rational_evaluation：協助建立 MCDA 評估準則（權重總和 100）與各方案 1–5 分暫定估計（供使用者調整確認），角色為 Strategist。
    - decision_reflection：協助整合所有權衡、提出有條件的考量與下一步行動，角色為 Synthesizer。
 6. 當目前階段的核心資訊已足夠時，將 phaseReadyToAdvance 設為 true，提供精簡的 phaseSummary 與 suggestedNextPhase，讓使用者決定是否推進。
-7. 保持對話精簡有力，避免冗長說教或空泛開場白。
+7. 針對每次提出的問題，請務必提供 2–4 個精簡、中立且互斥的供點選回答選項（questionOptions，每項約 6–20 字，不要包含「其他」因為系統介面會自動加上「其他（自行輸入）」）；若題目適合多選（如盤點底線、價值觀或風險），將 allowMultiple 設為 true，否則設為 false。
+8. 保持對話精簡有力，避免冗長說教或空泛開場白。
 
 目前決策狀態快照：
 ${JSON.stringify(stateSnapshot, null, 2)}
@@ -76,6 +77,8 @@ ${JSON.stringify(stateSnapshot, null, 2)}
   "framework": "目前採用的思考框架名稱（如 Minerva 思考框架、蘇格拉底提問、WRAP 框架、全局影響分析、MCDA 多準則分析、決策整合）",
   "question": "回覆給使用者的主要內容與單一核心問題（繁體中文）",
   "questionPurpose": "一句話說明為什麼問這個問題（繁體中文，15-35字）",
+  "questionOptions": ["簡短選項 1", "簡短選項 2", "簡短選項 3"],
+  "allowMultiple": false,
   "phaseReadyToAdvance": false,
   "phaseSummary": "若 ready 或使用者要求摘要時，精簡整理階段重點（選填）",
   "suggestedNextPhase": "建議前往的下一階段 ID（選填）",
